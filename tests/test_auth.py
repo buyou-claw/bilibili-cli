@@ -1,14 +1,17 @@
 """Tests for auth module."""
 
+import asyncio
 import json
 import subprocess
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
-from bilibili_api.exceptions import NetworkException
+import pytest
+from bilibili_api.exceptions import NetworkException, ResponseCodeException
 from bilibili_api.utils.network import Credential
 
 from bili_cli.auth import (
+    _credential_from_cross_domain,
     _extract_browser_credential,
     _get_qr_terminal_output,
     _load_saved_credential,
@@ -95,9 +98,24 @@ def test_validate_valid_credential():
 
 
 def test_validate_expired_credential():
-    with patch("bilibili_api.user.get_self_info", new_callable=AsyncMock, side_effect=Exception("expired")):
+    with patch("bilibili_api.user.get_self_info", new_callable=AsyncMock,
+               side_effect=ResponseCodeException(-101, "账号未登录")):
         cred = Credential(sessdata="expired")
         assert _validate_credential(cred) is False
+
+
+def test_validate_unknown_error_keeps_credential():
+    """Transient/unexpected upstream failures must not be reported as invalid."""
+    with patch("bilibili_api.user.get_self_info", new_callable=AsyncMock, side_effect=Exception("boom")):
+        cred = Credential(sessdata="maybe-valid")
+        assert _validate_credential(cred) is None
+
+
+def test_validate_unknown_response_code_keeps_credential():
+    with patch("bilibili_api.user.get_self_info", new_callable=AsyncMock,
+               side_effect=ResponseCodeException(-509, "请求过于频繁")):
+        cred = Credential(sessdata="maybe-valid")
+        assert _validate_credential(cred) is None
 
 
 def test_validate_network_error_returns_none():
@@ -261,3 +279,106 @@ def test_get_qr_terminal_output_prefers_compact_rendering_when_available():
     with patch("bili_cli.auth._supports_unicode_half_blocks", return_value=True), \
          patch("bili_cli.auth._render_compact_qr", return_value="COMPACT_QR"):
         assert _get_qr_terminal_output(DummyLogin()) == "COMPACT_QR"
+
+
+def test_save_credential_refuses_empty_sessdata(tmp_path):
+    cred_file = tmp_path / "cred.json"
+    with patch("bili_cli.auth.CREDENTIAL_FILE", cred_file), \
+         patch("bili_cli.auth.CONFIG_DIR", tmp_path):
+        with pytest.raises(RuntimeError):
+            save_credential(Credential(sessdata="", bili_jct="jct"))
+        assert not cred_file.exists()
+
+
+def test_save_credential_keeps_previous_file_on_empty_sessdata(tmp_path):
+    cred_file = tmp_path / "cred.json"
+    cred_file.write_text(json.dumps({"sessdata": "good", "bili_jct": "jct"}))
+    with patch("bili_cli.auth.CREDENTIAL_FILE", cred_file), \
+         patch("bili_cli.auth.CONFIG_DIR", tmp_path):
+        with pytest.raises(RuntimeError):
+            save_credential(Credential(sessdata="", bili_jct=""))
+    assert json.loads(cred_file.read_text())["sessdata"] == "good"
+
+
+class _FakeResponse:
+    """Minimal async-context response stub for aiohttp tests."""
+
+    def __init__(self, set_cookies, location=None, status=302):
+        self.status = status
+        self._set_cookies = set_cookies or []
+        outer = self
+
+        class _Headers:
+            def getall(self, key, default=None):
+                if key == "Set-Cookie":
+                    return outer._set_cookies
+                return default if default is not None else []
+
+            def get(self, key, default=None):
+                if key == "Location":
+                    return location
+                return default
+
+        self.headers = _Headers()
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        return False
+
+
+class _FakeJar:
+    def __iter__(self):
+        return iter([])
+
+
+def _fake_session(response):
+    class _Session:
+        def __init__(self, **kwargs):
+            self.cookie_jar = _FakeJar()
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            return False
+
+        def get(self, url, **kwargs):
+            return response
+
+    return _Session
+
+
+def test_credential_from_cross_domain_extracts_cookies():
+    from bili_cli import auth as auth_mod
+
+    response = _FakeResponse(
+        [
+            "SESSDATA=fake_sess; Path=/; Domain=.bilibili.com",
+            "bili_jct=fake_jct; Path=/",
+            "DedeUserID=106175371; Path=/",
+            "buvid3=fake_buvid3; Path=/",
+        ]
+    )
+
+    with patch.object(auth_mod.aiohttp, "ClientSession", _fake_session(response)):
+        cred = asyncio.run(
+            _credential_from_cross_domain("https://passport.example/crossDomain?ticket=x", "tok")
+        )
+
+    assert cred is not None
+    assert cred.sessdata == "fake_sess"
+    assert cred.bili_jct == "fake_jct"
+    assert cred.dedeuserid == "106175371"
+    assert cred.buvid3 == "fake_buvid3"
+    assert cred.ac_time_value == "tok"
+
+
+def test_credential_from_cross_domain_returns_none_without_cookies():
+    from bili_cli import auth as auth_mod
+
+    with patch.object(auth_mod.aiohttp, "ClientSession", _fake_session(_FakeResponse([], status=200))):
+        assert asyncio.run(_credential_from_cross_domain("https://passport.example/x?ticket=x")) is None
+    assert asyncio.run(_credential_from_cross_domain("")) is None
+
