@@ -1,0 +1,45 @@
+name: Agentic Verify
+
+# 只做一件事：把"agent 说完成"变成"证据说完成"。
+# 与 ci.yml 独立，可单独删掉而不影响原有流水线。
+
+on:
+  workflow_call:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+
+      - name: Install dependencies
+        run: uv sync --extra dev
+
+      - name: Feature map freshness + rules + debt gate
+        run: uv run python agentic/verify.py check
+
+      - name: Surface (every command must --help exit 0)
+        run: uv run python agentic/verify.py surface
+
+      - name: Tests with evidence
+        run: uv run python agentic/verify.py tests
+
+      - name: Trust report
+        run: uv run python agentic/verify.py report
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agentic-evidence
+          path: agentic/evidence/
