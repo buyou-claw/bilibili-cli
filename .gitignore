@@ -27,3 +27,23 @@ Thumbs.db
 .env.local
 
 # uv
+
+# Tool caches
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# Local ASR workspace (created for offline subtitle generation)
+.asr-venv/
+.wheels/
+output/
+
+# bili-up-analyst skill output (default <project>/analysis; override with BILI_ANALYSIS_DIR)
+analysis/
+
+# Local-only scratch: QR login artifacts, stray notes, one-off experiments
+_local/
+tools/artifacts/
+
+# agentic 运行产物
+agentic/evidence/
