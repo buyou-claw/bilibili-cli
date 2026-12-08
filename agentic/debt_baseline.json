@@ -1,0 +1,29 @@
+{
+ "counts": {
+  "broad_except": 12,
+  "bare_except": 0,
+  "print_call": 8,
+  "todo_marker": 0,
+  "type_ignore": 3,
+  "long_file": 0
+ },
+ "offenders": {
+  "broad_except": [
+   "bili_cli/__init__.py:1",
+   "bili_cli/auth.py:4",
+   "bili_cli/client.py:1",
+   "bili_cli/commands/account.py:3",
+   "bili_cli/commands/audio.py:1",
+   "bili_cli/commands/common.py:2"
+  ],
+  "bare_except": [],
+  "print_call": [
+   "bili_cli/auth.py:8"
+  ],
+  "todo_marker": [],
+  "type_ignore": [
+   "bili_cli/auth.py:3"
+  ],
+  "long_file": []
+ }
+}

@@ -1,0 +1,959 @@
+{
+ "generated_by": "agentic/verify.py map",
+ "cli_root_help": "bili — Bilibili CLI tool 📺",
+ "commands": [
+  {
+   "command": "audio",
+   "summary": "下载视频音频并切分为 ASR-ready WAV 片段。",
+   "mutating": false,
+   "needs_auth": false,
+   "params": [
+    {
+     "name": "bv_or_url",
+     "required": true,
+     "opts": [
+      "bv_or_url"
+     ],
+     "type": "StringParamType"
+    },
+    {
+     "name": "segment",
+     "required": false,
+     "opts": [
+      "--segment",
+      "-s"
+     ],
+     "type": "IntRange"
+    },
+    {
+     "name": "no_split",
+     "required": false,
+     "opts": [
+      "--no-split"
+     ],
+     "type": "BoolParamType"
+    },
+    {
+     "name": "output",
+     "required": false,
+     "opts": [
+      "--output",
+      "-o"
+     ],
+     "type": "Path"
+    }
+   ],
+   "help_argv": [
+    "audio",
+    "--help"
+   ]
+  },
+  {
+   "command": "coin",
+   "summary": "给视频投币。",
+   "mutating": true,
+   "needs_auth": true,
+   "params": [
+    {
+     "name": "bv_or_url",
+     "required": true,
+     "opts": [
+      "bv_or_url"
+     ],
+     "type": "StringParamType"
+    },
+    {
+     "name": "num",
+     "required": false,
+     "opts": [
+      "--num",
+      "-n"
+     ],
+     "type": "IntRange"
+    },
+    {
+     "name": "as_json",
+     "required": false,
+     "opts": [
+      "--json"
+     ],
+     "type": "BoolParamType"
+    },
+    {
+     "name": "as_yaml",
+     "required": false,
+     "opts": [
+      "--yaml"
+     ],
+     "type": "BoolParamType"
+    }
+   ],
+   "help_argv": [
+    "coin",
+    "--help"
+   ]
+  },
+  {
+   "command": "dynamic-delete",
+   "summary": "删除一条动态。",
+   "mutating": true,
+   "needs_auth": true,
+   "params": [
+    {
+     "name": "dynamic_id",
+     "required": true,
+     "opts": [
+      "dynamic_id"
+     ],
+     "type": "IntParamType"
+    },
+    {
+     "name": "yes",
+     "required": false,
+     "opts": [
+      "--yes"
+     ],
+     "type": "BoolParamType"
+    },
+    {
+     "name": "as_json",
+     "required": false,
+     "opts": [
+      "--json"
+     ],
+     "type": "BoolParamType"
+    },
+    {
+     "name": "as_yaml",
+     "required": false,
+     "opts": [
+      "--yaml"
+     ],
+     "type": "BoolParamType"
+    }
+   ],
+   "help_argv": [
+    "dynamic-delete",
+    "--help"
+   ]
+  },
+  {
+   "command": "dynamic-post",
+   "summary": "发布一条纯文本动态。",
+   "mutating": true,
+   "needs_auth": true,
+   "params": [
+    {
+     "name": "text",
+     "required": false,
+     "opts": [
+      "text"
+     ],
+     "type": "StringParamType"
+    },
+    {
+     "name": "from_file",
+     "required": false,
+     "opts": [
+      "--from-file"
+     ],
+     "type": "Path"
+    },
+    {
+     "name": "as_json",
+     "required": false,
+     "opts": [
+      "--json"
+     ],
+     "type": "BoolParamType"
+    },
+    {
+     "name": "as_yaml",
+     "required": false,
+     "opts": [
+      "--yaml"
+     ],
+     "type": "BoolParamType"
+    }
+   ],
+   "help_argv": [
+    "dynamic-post",
+    "--help"
+   ]
+  },
+  {
+   "command": "favorites",
+   "summary": "浏览收藏夹。",
+   "mutating": false,
+   "needs_auth": false,
+   "params": [
+    {
+     "name": "fav_id",
+     "required": false,
+     "opts": [
+      "fav_id"
+     ],
+     "type": "IntParamType"
+    },
+    {
+     "name": "page",
+     "required": false,
+     "opts": [
+      "--page",
+      "-p"
+     ],
+     "type": "IntRange"
+    },
+    {
+     "name": "as_json",
+     "required": false,
+     "opts": [
+      "--json"
+     ],
+     "type": "BoolParamType"
+    },
+    {
+     "name": "as_yaml",
+     "required": false,
+     "opts": [
+      "--yaml"
+     ],
+     "type": "BoolParamType"
+    }
+   ],
+   "help_argv": [
+    "favorites",
+    "--help"
+   ]
+  },
+  {
+   "command": "feed",
+   "summary": "查看动态时间线。",
+   "mutating": false,
+   "needs_auth": true,
+   "params": [
+    {
+     "name": "offset",
+     "required": false,
+     "opts": [
+      "--offset"
+     ],
+     "type": "StringParamType"
+    },
+    {
+     "name": "as_json",
+     "required": false,
+     "opts": [
+      "--json"
+     ],
+     "type": "BoolParamType"
+    },
+    {
+     "name": "as_yaml",
+     "required": false,
+     "opts": [
+      "--yaml"
+     ],
+     "type": "BoolParamType"
+    }
+   ],
+   "help_argv": [
+    "feed",
+    "--help"
+   ]
+  },
+  {
+   "command": "following",
+   "summary": "查看关注列表。",
+   "mutating": false,
+   "needs_auth": true,
+   "params": [
+    {
+     "name": "page",
+     "required": false,
+     "opts": [
+      "--page",
+      "-p"
+     ],
+     "type": "IntRange"
+    },
+    {
+     "name": "as_json",
+     "required": false,
+     "opts": [
+      "--json"
+     ],
+     "type": "BoolParamType"
+    },
+    {
+     "name": "as_yaml",
+     "required": false,
+     "opts": [
+      "--yaml"
+     ],
+     "type": "BoolParamType"
+    }
+   ],
+   "help_argv": [
+    "following",
+    "--help"
+   ]
+  },
+  {
+   "command": "history",
+   "summary": "查看观看历史。",
+   "mutating": false,
+   "needs_auth": true,
+   "params": [
+    {
+     "name": "page",
+     "required": false,
+     "opts": [
+      "--page",
+      "-p"
+     ],
+     "type": "IntRange"
+    },
+    {
+     "name": "count",
+     "required": false,
+     "opts": [
+      "--max",
+      "-n"
+     ],
+     "type": "IntRange"
+    },
+    {
+     "name": "as_json",
+     "required": false,
+     "opts": [
+      "--json"
+     ],
+     "type": "BoolParamType"
+    },
+    {
+     "name": "as_yaml",
+     "required": false,
+     "opts": [
+      "--yaml"
+     ],
+     "type": "BoolParamType"
+    }
+   ],
+   "help_argv": [
+    "history",
+    "--help"
+   ]
+  },
+  {
+   "command": "hot",
+   "summary": "查看热门视频。",
+   "mutating": false,
+   "needs_auth": false,
+   "params": [
+    {
+     "name": "page",
+     "required": false,
+     "opts": [
+      "--page",
+      "-p"
+     ],
+     "type": "IntRange"
+    },
+    {
+     "name": "count",
+     "required": false,
+     "opts": [
+      "--max",
+      "-n"
+     ],
+     "type": "IntRange"
+    },
+    {
+     "name": "as_json",
+     "required": false,
+     "opts": [
+      "--json"
+     ],
+     "type": "BoolParamType"
+    },
+    {
+     "name": "as_yaml",
+     "required": false,
+     "opts": [
+      "--yaml"
+     ],
+     "type": "BoolParamType"
+    }
+   ],
+   "help_argv": [
+    "hot",
+    "--help"
+   ]
+  },
+  {
+   "command": "like",
+   "summary": "点赞视频。",
+   "mutating": true,
+   "needs_auth": true,
+   "params": [
+    {
+     "name": "bv_or_url",
+     "required": true,
+     "opts": [
+      "bv_or_url"
+     ],
+     "type": "StringParamType"
+    },
+    {
+     "name": "undo",
+     "required": false,
+     "opts": [
+      "--undo"
+     ],
+     "type": "BoolParamType"
+    },
+    {
+     "name": "as_json",
+     "required": false,
+     "opts": [
+      "--json"
+     ],
+     "type": "BoolParamType"
+    },
+    {
+     "name": "as_yaml",
+     "required": false,
+     "opts": [
+      "--yaml"
+     ],
+     "type": "BoolParamType"
+    }
+   ],
+   "help_argv": [
+    "like",
+    "--help"
+   ]
+  },
+  {
+   "command": "login",
+   "summary": "扫码登录 Bilibili。",
+   "mutating": true,
+   "needs_auth": true,
+   "params": [],
+   "help_argv": [
+    "login",
+    "--help"
+   ]
+  },
+  {
+   "command": "logout",
+   "summary": "注销并清除保存的凭证。",
+   "mutating": true,
+   "needs_auth": true,
+   "params": [],
+   "help_argv": [
+    "logout",
+    "--help"
+   ]
+  },
+  {
+   "command": "my-dynamics",
+   "summary": "查看我发布的动态。",
+   "mutating": false,
+   "needs_auth": true,
+   "params": [
+    {
+     "name": "offset",
+     "required": false,
+     "opts": [
+      "--offset"
+     ],
+     "type": "IntRange"
+    },
+    {
+     "name": "need_top",
+     "required": false,
+     "opts": [
+      "--top"
+     ],
+     "type": "BoolParamType"
+    },
+    {
+     "name": "count",
+     "required": false,
+     "opts": [
+      "--max",
+      "-n"
+     ],
+     "type": "IntRange"
+    },
+    {
+     "name": "as_json",
+     "required": false,
+     "opts": [
+      "--json"
+     ],
+     "type": "BoolParamType"
+    },
+    {
+     "name": "as_yaml",
+     "required": false,
+     "opts": [
+      "--yaml"
+     ],
+     "type": "BoolParamType"
+    }
+   ],
+   "help_argv": [
+    "my-dynamics",
+    "--help"
+   ]
+  },
+  {
+   "command": "rank",
+   "summary": "查看全站排行榜。",
+   "mutating": false,
+   "needs_auth": false,
+   "params": [
+    {
+     "name": "day",
+     "required": false,
+     "opts": [
+      "--day"
+     ],
+     "type": "Choice"
+    },
+    {
+     "name": "count",
+     "required": false,
+     "opts": [
+      "--max",
+      "-n"
+     ],
+     "type": "IntRange"
+    },
+    {
+     "name": "as_json",
+     "required": false,
+     "opts": [
+      "--json"
+     ],
+     "type": "BoolParamType"
+    },
+    {
+     "name": "as_yaml",
+     "required": false,
+     "opts": [
+      "--yaml"
+     ],
+     "type": "BoolParamType"
+    }
+   ],
+   "help_argv": [
+    "rank",
+    "--help"
+   ]
+  },
+  {
+   "command": "search",
+   "summary": "搜索用户或视频。",
+   "mutating": false,
+   "needs_auth": false,
+   "params": [
+    {
+     "name": "keyword",
+     "required": true,
+     "opts": [
+      "keyword"
+     ],
+     "type": "StringParamType"
+    },
+    {
+     "name": "search_type",
+     "required": false,
+     "opts": [
+      "--type"
+     ],
+     "type": "Choice"
+    },
+    {
+     "name": "page",
+     "required": false,
+     "opts": [
+      "--page"
+     ],
+     "type": "IntRange"
+    },
+    {
+     "name": "count",
+     "required": false,
+     "opts": [
+      "--max",
+      "-n"
+     ],
+     "type": "IntRange"
+    },
+    {
+     "name": "as_json",
+     "required": false,
+     "opts": [
+      "--json"
+     ],
+     "type": "BoolParamType"
+    },
+    {
+     "name": "as_yaml",
+     "required": false,
+     "opts": [
+      "--yaml"
+     ],
+     "type": "BoolParamType"
+    }
+   ],
+   "help_argv": [
+    "search",
+    "--help"
+   ]
+  },
+  {
+   "command": "status",
+   "summary": "检查登录状态。",
+   "mutating": false,
+   "needs_auth": true,
+   "params": [
+    {
+     "name": "as_json",
+     "required": false,
+     "opts": [
+      "--json"
+     ],
+     "type": "BoolParamType"
+    },
+    {
+     "name": "as_yaml",
+     "required": false,
+     "opts": [
+      "--yaml"
+     ],
+     "type": "BoolParamType"
+    }
+   ],
+   "help_argv": [
+    "status",
+    "--help"
+   ]
+  },
+  {
+   "command": "triple",
+   "summary": "一键三连（点赞 + 投币 + 收藏）。",
+   "mutating": true,
+   "needs_auth": true,
+   "params": [
+    {
+     "name": "bv_or_url",
+     "required": true,
+     "opts": [
+      "bv_or_url"
+     ],
+     "type": "StringParamType"
+    },
+    {
+     "name": "as_json",
+     "required": false,
+     "opts": [
+      "--json"
+     ],
+     "type": "BoolParamType"
+    },
+    {
+     "name": "as_yaml",
+     "required": false,
+     "opts": [
+      "--yaml"
+     ],
+     "type": "BoolParamType"
+    }
+   ],
+   "help_argv": [
+    "triple",
+    "--help"
+   ]
+  },
+  {
+   "command": "unfollow",
+   "summary": "取消关注某个 UP（按 UID）。",
+   "mutating": true,
+   "needs_auth": true,
+   "params": [
+    {
+     "name": "uid",
+     "required": true,
+     "opts": [
+      "uid"
+     ],
+     "type": "IntParamType"
+    },
+    {
+     "name": "yes",
+     "required": false,
+     "opts": [
+      "--yes"
+     ],
+     "type": "BoolParamType"
+    },
+    {
+     "name": "as_json",
+     "required": false,
+     "opts": [
+      "--json"
+     ],
+     "type": "BoolParamType"
+    },
+    {
+     "name": "as_yaml",
+     "required": false,
+     "opts": [
+      "--yaml"
+     ],
+     "type": "BoolParamType"
+    }
+   ],
+   "help_argv": [
+    "unfollow",
+    "--help"
+   ]
+  },
+  {
+   "command": "user",
+   "summary": "查看 UP 主资料。",
+   "mutating": false,
+   "needs_auth": false,
+   "params": [
+    {
+     "name": "uid_or_name",
+     "required": true,
+     "opts": [
+      "uid_or_name"
+     ],
+     "type": "StringParamType"
+    },
+    {
+     "name": "as_json",
+     "required": false,
+     "opts": [
+      "--json"
+     ],
+     "type": "BoolParamType"
+    },
+    {
+     "name": "as_yaml",
+     "required": false,
+     "opts": [
+      "--yaml"
+     ],
+     "type": "BoolParamType"
+    }
+   ],
+   "help_argv": [
+    "user",
+    "--help"
+   ]
+  },
+  {
+   "command": "user-videos",
+   "summary": "查看 UP 主的视频列表。",
+   "mutating": false,
+   "needs_auth": false,
+   "params": [
+    {
+     "name": "uid_or_name",
+     "required": true,
+     "opts": [
+      "uid_or_name"
+     ],
+     "type": "StringParamType"
+    },
+    {
+     "name": "count",
+     "required": false,
+     "opts": [
+      "--max",
+      "-n"
+     ],
+     "type": "IntRange"
+    },
+    {
+     "name": "as_json",
+     "required": false,
+     "opts": [
+      "--json"
+     ],
+     "type": "BoolParamType"
+    },
+    {
+     "name": "as_yaml",
+     "required": false,
+     "opts": [
+      "--yaml"
+     ],
+     "type": "BoolParamType"
+    }
+   ],
+   "help_argv": [
+    "user-videos",
+    "--help"
+   ]
+  },
+  {
+   "command": "video",
+   "summary": "查看视频详情。",
+   "mutating": false,
+   "needs_auth": false,
+   "params": [
+    {
+     "name": "bv_or_url",
+     "required": true,
+     "opts": [
+      "bv_or_url"
+     ],
+     "type": "StringParamType"
+    },
+    {
+     "name": "subtitle",
+     "required": false,
+     "opts": [
+      "--subtitle",
+      "-s"
+     ],
+     "type": "BoolParamType"
+    },
+    {
+     "name": "subtitle_timeline",
+     "required": false,
+     "opts": [
+      "--subtitle-timeline",
+      "-st"
+     ],
+     "type": "BoolParamType"
+    },
+    {
+     "name": "subtitle_format",
+     "required": false,
+     "opts": [
+      "--subtitle-format"
+     ],
+     "type": "Choice"
+    },
+    {
+     "name": "comments",
+     "required": false,
+     "opts": [
+      "--comments",
+      "-c"
+     ],
+     "type": "BoolParamType"
+    },
+    {
+     "name": "ai",
+     "required": false,
+     "opts": [
+      "--ai"
+     ],
+     "type": "BoolParamType"
+    },
+    {
+     "name": "related",
+     "required": false,
+     "opts": [
+      "--related",
+      "-r"
+     ],
+     "type": "BoolParamType"
+    },
+    {
+     "name": "as_json",
+     "required": false,
+     "opts": [
+      "--json"
+     ],
+     "type": "BoolParamType"
+    },
+    {
+     "name": "as_yaml",
+     "required": false,
+     "opts": [
+      "--yaml"
+     ],
+     "type": "BoolParamType"
+    }
+   ],
+   "help_argv": [
+    "video",
+    "--help"
+   ]
+  },
+  {
+   "command": "watch-later",
+   "summary": "查看稍后再看列表。",
+   "mutating": false,
+   "needs_auth": true,
+   "params": [
+    {
+     "name": "as_json",
+     "required": false,
+     "opts": [
+      "--json"
+     ],
+     "type": "BoolParamType"
+    },
+    {
+     "name": "as_yaml",
+     "required": false,
+     "opts": [
+      "--yaml"
+     ],
+     "type": "BoolParamType"
+    }
+   ],
+   "help_argv": [
+    "watch-later",
+    "--help"
+   ]
+  },
+  {
+   "command": "whoami",
+   "summary": "查看当前登录用户的详细信息。",
+   "mutating": false,
+   "needs_auth": true,
+   "params": [
+    {
+     "name": "as_json",
+     "required": false,
+     "opts": [
+      "--json"
+     ],
+     "type": "BoolParamType"
+    },
+    {
+     "name": "as_yaml",
+     "required": false,
+     "opts": [
+      "--yaml"
+     ],
+     "type": "BoolParamType"
+    }
+   ],
+   "help_argv": [
+    "whoami",
+    "--help"
+   ]
+  }
+ ],
+ "counts": {
+  "commands": 23,
+  "mutating": 8,
+  "needs_auth": 15
+ },
+ "digest": "ed249c2568f2"
+}

@@ -8,6 +8,20 @@ from bilibili_api.utils.network import Credential
 os.environ.setdefault("OUTPUT", "rich")
 
 
+@pytest.fixture(autouse=True)
+def isolate_credential_store(tmp_path, monkeypatch):
+    """Never let a test touch the real ~/.bilibili-cli store.
+
+    `clear_credential()` renames a credential aside instead of deleting it, but
+    an unpatched call still moves the developer's real 180-day session. Redirect
+    the whole config dir at the module level so every test starts empty.
+    """
+    from bili_cli import auth
+
+    monkeypatch.setattr(auth, "CONFIG_DIR", tmp_path / "config", raising=False)
+    monkeypatch.setattr(auth, "CREDENTIAL_FILE", tmp_path / "config" / "credential.json", raising=False)
+
+
 @pytest.fixture
 def mock_credential():
     """A fake credential for testing."""

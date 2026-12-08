@@ -1,9 +1,12 @@
 """Authentication for Bilibili.
 
 Strategy:
-1. Try loading saved credential from ~/.bilibili-cli/credential.json
-2. Try extracting cookies from local browsers via browser-cookie3
-3. Fallback: QR code login via bilibili-api-python + terminal display
+1. Load saved credential from ~/.bilibili-cli/credential.json and validate it
+   against the API (no timer-based browser probing).
+2. If nothing valid is saved, optionally extract cookies from a local browser
+   via browser-cookie3 (disable with BILI_BROWSER_COOKIE=0).
+3. Fallback: QR code login (see tools/bili_login_server.py for a GUI-friendly,
+   self-refreshing QR page).
 """
 
 from __future__ import annotations
@@ -11,16 +14,19 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import shutil
 import subprocess
 import sys
 import time
+from http.cookies import SimpleCookie
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
+import aiohttp
 import qrcode
 from bilibili_api.login_v2 import QrCodeLogin, QrCodeLoginEvents
-from bilibili_api.utils.network import Credential
+from bilibili_api.utils.network import Api, Credential
 
 logger = logging.getLogger(__name__)
 
@@ -33,9 +39,17 @@ REQUIRED_COOKIES = {"SESSDATA"}
 # Extra cookie fields that help bypass Bilibili's 412 anti-scraping checks
 EXTRA_COOKIE_FIELDS = ("buvid3", "buvid4", "dedeuserid")
 
-# Credential TTL: warn and attempt refresh after 7 days
-CREDENTIAL_TTL_DAYS = 7
+# A QR-login SESSDATA lives ~180 days server-side. This constant is kept for
+# reporting only: the saved credential is validated against the API, not
+# refreshed on a timer. (Refreshing on a timer meant every command after day 7
+# paid for a browser-cookie probe that cannot succeed on modern Chromium, where
+# App-Bound Encryption blocks external cookie decryption.)
+CREDENTIAL_TTL_DAYS = 180
 _CREDENTIAL_TTL_SECONDS = CREDENTIAL_TTL_DAYS * 86400
+
+# Browser-cookie extraction is only a fallback used when no credential is saved.
+# Set BILI_BROWSER_COOKIE=0 to disable it entirely.
+BROWSER_COOKIE_ENABLED = os.environ.get("BILI_BROWSER_COOKIE", "1") != "0"
 
 
 AuthMode = Literal["optional", "read", "write"]
@@ -51,25 +65,9 @@ def get_credential(mode: AuthMode = "read") -> Credential | None:
     """
     require_write = mode == "write"
 
-    # 1. Saved credential file
+    # 1. Saved credential file. Validate it; do NOT probe browsers on a timer.
     cred = _load_saved_credential()
     if cred:
-        # Check TTL — try to refresh from browser if stale
-        if _is_credential_stale():
-            logger.info("Credential older than %d days, attempting browser refresh", CREDENTIAL_TTL_DAYS)
-            fresh = _extract_browser_credential()
-            if fresh:
-                validation = _validate_credential(fresh, require_write=require_write)
-                if validation is True:
-                    logger.info("Refreshed credential from browser")
-                    save_credential(fresh)
-                    return fresh
-            # Refresh failed — validate existing credential
-            logger.warning(
-                "Credential is %d+ days old; browser refresh failed. Validating existing credential...",
-                CREDENTIAL_TTL_DAYS,
-            )
-
         if mode == "optional":
             return cred
         validation = _validate_credential(cred, require_write=require_write)
@@ -86,7 +84,11 @@ def get_credential(mode: AuthMode = "read") -> Credential | None:
     if mode == "optional":
         return None
 
-    # 2. Browser cookie extraction
+    # 2. Browser cookie extraction — fallback for "nothing saved" only.
+    if not BROWSER_COOKIE_ENABLED:
+        logger.debug("Browser cookie extraction disabled via BILI_BROWSER_COOKIE=0")
+        return None
+
     cred = _extract_browser_credential()
     if cred:
         validation = _validate_credential(cred, require_write=require_write)
@@ -124,15 +126,18 @@ def _validate_credential(cred: Credential, require_write: bool = False) -> bool 
     Returns:
       - True: credential validated by API
       - False: credential confirmed invalid or missing required fields
-      - None: validation is indeterminate due to network/runtime issues
+      - None: validation is indeterminate due to network/transient upstream issues
     """
     from bilibili_api import user
-    from bilibili_api.exceptions import NetworkException
+    from bilibili_api.exceptions import NetworkException, ResponseCodeException
 
     if not getattr(cred, "sessdata", ""):
         return False
     if require_write and not getattr(cred, "bili_jct", ""):
         return False
+
+    # -101 未登录, -400 请求错误, -403 权限不足
+    auth_error_codes = {-101, -400, -403}
 
     async def _check():
         try:
@@ -140,8 +145,18 @@ def _validate_credential(cred: Credential, require_write: bool = False) -> bool 
             return True
         except NetworkException:
             return None
-        except Exception:
-            return False
+        except ResponseCodeException as e:
+            code = getattr(e, "code", None)
+            if code in auth_error_codes:
+                return False
+            # Unknown upstream error code: the session may still be fine, so
+            # keep the credential instead of deleting it.
+            logger.warning("Credential validation hit upstream code %s; keeping credential", code)
+            return None
+        except Exception as e:
+            logger.warning("Credential validation failed (%s: %s); keeping credential",
+                           type(e).__name__, e)
+            return None
 
     try:
         return asyncio.run(_check())
@@ -262,11 +277,21 @@ print(json.dumps({"error": "no_cookies"}))
 
 
 def save_credential(credential: Credential):
-    """Save credential to config file with timestamp for TTL tracking."""
+    """Save credential to config file with timestamp for TTL tracking.
+
+    Refuses to persist a credential without a session cookie so a failed login
+    can never overwrite a good credential with an unusable empty one.
+    """
+    sessdata = getattr(credential, "sessdata", "") or ""
+    if not sessdata:
+        raise RuntimeError("拒绝保存空凭证（SESSDATA 为空）")
+    if not (getattr(credential, "bili_jct", "") or ""):
+        logger.warning("Saving credential without bili_jct: write actions will be unavailable")
+
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
 
     data = {
-        "sessdata": credential.sessdata,
+        "sessdata": sessdata,
         "bili_jct": credential.bili_jct,
         "ac_time_value": credential.ac_time_value or "",
         "buvid3": credential.buvid3 or "",
@@ -280,10 +305,24 @@ def save_credential(credential: Credential):
 
 
 def clear_credential():
-    """Remove saved credential file."""
-    if CREDENTIAL_FILE.exists():
+    """Remove saved credential file, keeping one recoverable copy.
+
+    A validated-as-expired credential is still worth a backup: a transient API
+    failure (or a test run that touches the real home directory) should never
+    silently destroy a 180-day session. The copy is renamed, not deleted, and
+    is overwritten on the next clear.
+    """
+    if not CREDENTIAL_FILE.exists():
+        return
+    try:
+        backup = CREDENTIAL_FILE.with_suffix(".json.bak")
+        if backup.exists():
+            backup.unlink()
+        CREDENTIAL_FILE.replace(backup)
+        logger.info("Credential moved to %s (recoverable)", backup)
+    except OSError as e:  # pragma: no cover - filesystem edge case
+        logger.warning("Could not back up credential (%s); deleting", e)
         CREDENTIAL_FILE.unlink()
-        logger.info("Credential removed: %s", CREDENTIAL_FILE)
 
 
 def _supports_unicode_half_blocks() -> bool:
@@ -375,6 +414,89 @@ def _get_qr_terminal_output(login: QrCodeLogin) -> str:
     return compact_qr
 
 
+_LOGIN_UA = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+)
+
+# Web QR login poll endpoint (kept in sync with bilibili_api's data/api/login.json)
+_QRCODE_POLL_URL = "https://passport.bilibili.com/x/passport-login/web/qrcode/poll"
+
+
+def _absorb_set_cookie(headers: object, jar: dict[str, str]) -> None:
+    """Collect every cookie from a response's Set-Cookie headers."""
+    for raw in headers.getall("Set-Cookie", []):  # type: ignore[attr-defined]
+        parsed = SimpleCookie()
+        try:
+            parsed.load(raw)
+        except Exception:  # noqa: BLE001 - malformed cookie should not break login
+            continue
+        for name, morsel in parsed.items():
+            if morsel.value:
+                jar[name.lower()] = morsel.value
+
+
+async def _credential_from_cross_domain(
+    url: str, refresh_token: str = ""
+) -> Credential | None:
+    """Exchange a QR-login ticket for cookies.
+
+    Bilibili's web QR flow returns a ``crossDomain`` URL carrying a one-time
+    ``ticket`` instead of the cookies themselves, so ``QrCodeLogin`` yields an
+    empty ``Credential``.  Following that URL (and its cross-domain hops) sets
+    the real ``SESSDATA`` / ``bili_jct`` / ``DedeUserID`` cookies.
+    """
+    if not url:
+        return None
+
+    jar: dict[str, str] = {}
+    headers = {
+        "User-Agent": _LOGIN_UA,
+        "Referer": "https://www.bilibili.com/",
+        "Origin": "https://www.bilibili.com",
+    }
+
+    try:
+        timeout = aiohttp.ClientTimeout(total=30)
+        async with aiohttp.ClientSession(
+            headers=headers,
+            timeout=timeout,
+            cookie_jar=aiohttp.CookieJar(unsafe=True),
+        ) as session:
+            current = url
+            for _hop in range(6):
+                async with session.get(current, allow_redirects=False) as resp:
+                    _absorb_set_cookie(resp.headers, jar)
+                    for cookie in session.cookie_jar:
+                        jar.setdefault(cookie.key.lower(), cookie.value)
+                    location = resp.headers.get("Location")
+                    if not location:
+                        break
+                    if location.startswith("/"):
+                        current = "https://passport.bilibili.com" + location
+                    else:
+                        current = location
+    except (aiohttp.ClientError, asyncio.TimeoutError) as e:
+        logger.warning("Ticket exchange failed: %s", e)
+        return None
+
+    sessdata = jar.get("sessdata", "")
+    bili_jct = jar.get("bili_jct", "")
+    logger.debug("Cross-domain exchange cookies: %s", sorted(jar))
+    if not sessdata or not bili_jct:
+        logger.warning("Ticket exchange returned no usable cookies: %s", sorted(jar))
+        return None
+
+    return Credential(
+        sessdata=sessdata,
+        bili_jct=bili_jct,
+        dedeuserid=jar.get("dedeuserid", ""),
+        ac_time_value=refresh_token,
+        buvid3=jar.get("buvid3", ""),
+        buvid4=jar.get("buvid4", ""),
+    )
+
+
 async def qr_login() -> Credential:
     """QR code login via terminal.
 
@@ -389,12 +511,51 @@ async def qr_login() -> Credential:
     print(_get_qr_terminal_output(login))
     print("\n⭐ 扫码后请在手机上确认登录...")
 
+    # Capture the poll response so we can finish the login when bilibili-api
+    # returns an empty credential (new ticket-based web QR flow).
+    captured: dict[str, str] = {}
+    original_check_state = login.check_state
+
+    async def check_state_and_capture():
+        raw: Any = (
+            await Api(
+                url=_QRCODE_POLL_URL,
+                method="GET",
+                verify=False,
+                credential=Credential(),
+            )
+            .update_params(
+                qrcode_key=login._QrCodeLogin__qr_key,  # type: ignore[attr-defined]
+                source="main-fe-header",
+            )
+            .result
+        )
+        if isinstance(raw, dict) and raw.get("code") == 0:
+            captured["url"] = str(raw.get("url") or "")
+            captured["refresh_token"] = str(raw.get("refresh_token") or "")
+        return await original_check_state()
+
+    login.check_state = check_state_and_capture  # type: ignore[method-assign]
+
     # Poll login state
     while True:
         state = await login.check_state()
 
         if state == QrCodeLoginEvents.DONE:
             credential = login.get_credential()
+            if not credential.sessdata:
+                # New-style web QR flow: the poll response carries a one-time
+                # ticket that must be exchanged for cookies before we have a
+                # real credential.
+                logger.debug("Empty credential from QrCodeLogin, exchanging ticket")
+                fetched = await _credential_from_cross_domain(
+                    captured.get("url", ""), captured.get("refresh_token", "")
+                )
+                if fetched is None:
+                    raise RuntimeError(
+                        "登录成功但未能获取凭证。请重试，或手动从浏览器导出 Cookie。"
+                    )
+                credential = fetched
             save_credential(credential)
             print("\n✅ 登录成功！凭证已保存")
             return credential

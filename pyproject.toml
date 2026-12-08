@@ -56,6 +56,8 @@ packages = ["bili_cli"]
 [tool.ruff]
 target-version = "py310"
 line-length = 140
+# Vendored agent skills keep their upstream style; this repo does not lint them.
+exclude = ["skills"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
